@@ -1,7 +1,7 @@
 ---
 name: branch-review
 description: Review ONLY the changes introduced by the current git branch (merge-base..HEAD), or a specific file / line range / folder / editor selection, in any tech stack. Checks the code against supplied requirements (ticket text, docs, images, links), validates the approach and business logic, looks for reusable existing code, runs security/dependency scanners, has dedicated N+1 query, SQL injection, performance and benchmark checks, recommends the best fix for each finding (the user agrees, declines or comments before anything changes), analyses memory, uses git history, lists impact and caveats, and opens an interactive HTML report with the review inline on a word-level diff.
-argument-hint: "[path[:start-end] ...] [--req <file|url|text> ...] [--selection|--file|--all] [repo-dir] [base-branch] [--head <branch>] [--uncommitted] [--history] [--bench|--no-bench] [--no-scan] [--focus <area>] [--no-open] [-- requirements text]"
+argument-hint: "[path[:start-end] ...] [--req <file|url|text> ...] [--selection|--file|--all] [repo-dir] [base-branch] [--head <branch>] [--uncommitted] [--history] [--bench|--no-bench] [--ui|--no-ui] [--no-scan] [--focus <area>] [--no-open] [-- requirements text]"
 disable-model-invocation: true
 allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/scripts/*) Bash(git diff *) Bash(git log *) Bash(git show *) Bash(git blame *) Bash(git rev-parse *) Bash(git merge-base *) Bash(git ls-files *) Bash(git status *) Bash(git -C *) Bash(git grep *) Bash(ls *) Read Grep Glob WebSearch WebFetch Agent AskUserQuestion Edit(**/.branch-review/**)
 ---
@@ -39,6 +39,8 @@ Parse the arguments:
   in the user's message ("it must…", acceptance criteria, a todo list). If unsure whether an
   `@file` is code to review or a spec, a `.md/.txt/.pdf/.docx/image` outside the diff is a spec.
 - `--bench` = always benchmark the performance-sensitive code (Step 3b); `--no-bench` = never run benchmarks.
+- `--ui` / `--no-ui` = force or skip the before/after preview of the UI (Step 3d). Default: when the
+  change affects what a user sees and the app can run locally.
 - `--no-scan` = skip the automated scanners (Step 2c). When turning a scanner finding into a
   comment, its rule or advisory URL from `scan.json` counts as a reference.
 - `--focus <area>` = (e.g. security, performance) — still report anything critical
@@ -318,6 +320,19 @@ Always fill `summary.impact`, so the developer knows the consequences of the cha
 - `affected_areas`: modules, services, endpoints, screens and jobs this touches.
 - `rollout`: how to ship it safely (flags, migrations order, backfill, rollback plan), if relevant.
 
+## Step 3d — UI changes, before and after
+
+When the change affects what a user sees (templates, components, styles, copy) and `--no-ui` wasn't
+passed, show it. Read `${CLAUDE_SKILL_DIR}/references/browser.md`, capture each changed view on the
+merge-base and on the branch in the visible browser, and write `summary.ui_changes`. The report shows
+them side by side.
+- Starting servers needs the user's OK: ask once, naming both commands and ports. This is the only
+  step that may start one. Don't submit forms that write data; a review only looks.
+- An unwanted visual difference is a comment on the line that causes it (`ui_changes[].comments`).
+- With `--head <branch>`, nothing is checked out, so make the "after" copy with `git archive` too.
+- If it can't be captured (no Playwright MCP, the app doesn't run, the user declined), review the
+  markup and styles by reading, and give the reason in `summary.ui_changes_note`. Don't block on it.
+
 ## Step 4 — Validate the approach and back it with references
 
 Write the `approach_assessment`: infer the intent, then judge whether the chosen solution is
@@ -360,7 +375,7 @@ linked comment or notes, or a `reuse` pointer to a file that doesn't exist.
 
 `render.py` prints a `SUMMARY` block (also saved as `<OUT_DIR>/summary.md`). Your final message
 must contain that summary in full: the verdict, approach rating, recommended alternative, history
-note, requirements coverage, breaking changes and caveats, automated checks, the **focus areas**
+note, requirements coverage, breaking changes and caveats, automated checks, the UI changes, the **focus areas**
 table (N+1, SQL injection, performance, benchmarks), the table of **all** findings with their ID,
 `file:line`, recommended fix and whether it is required or optional, the "Your call on the
 recommended fixes" line, and the link to the HTML report. Copy it

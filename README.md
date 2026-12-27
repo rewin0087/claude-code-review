@@ -111,6 +111,7 @@ Inside Claude Code. These examples use `/branch-review`; if you installed the pl
 /branch-review --history                    # deep git-history investigation
 /branch-review --focus security             # put more weight on one area
 /branch-review --bench                      # benchmark performance-sensitive changes
+/branch-review --ui                         # before/after screenshots of changed pages (needs Playwright MCP); --no-ui skips
 /branch-review --no-scan                    # skip the automated scanners
 /branch-review --no-open                    # don't open the browser
 ```

@@ -76,6 +76,18 @@ Write exactly one JSON object to `<OUT_DIR>/review.json`. All string fields that
         }
       }
     ],
+    "ui_changes": [                                // views the change affects, before (merge-base) and after (Step 3d)
+      {
+        "title": "Refund form", "url": "/orders/4512/refund", "viewport": "1280x800",
+        "status": "changed | added | removed | unchanged",
+        "before": "screens/refund-before.png",     // png/jpg/webp relative to OUT_DIR; embedded in the report
+        "after": "screens/refund-after.png",
+        "expected": true,                          // is every visible difference wanted?
+        "note": "markdown — what differs, or why a side is missing",
+        "comments": ["c4"]
+      }
+    ],
+    "ui_changes_note": "only when UI files changed and nothing was captured: why",
     "history": {                                   // optional; include when Step 2b ran
       "context": "markdown — why the existing code was written that way, and whether this branch's reason for changing it holds up",
       "timeline": [

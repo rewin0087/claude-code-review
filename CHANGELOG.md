@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **UI changes, before and after.** Changed views are captured on the merge-base and on the branch in a
+  visible browser (Playwright MCP), and shown side by side in the report. `--ui` / `--no-ui`.
+
 ## [2.1.0] - 2026-11-27
 
 ### Added

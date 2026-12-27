@@ -1,4 +1,5 @@
 """Build the self-contained interactive HTML report from diff + review data."""
+import base64
 import json
 import os
 
@@ -17,6 +18,28 @@ def embed_json(obj):
 def report_title(meta):
     title = "Review: %s → %s" % (meta["branch"], meta["base"] or "as-is")
     return title.replace("&", "&amp;").replace("<", "&lt;")
+
+
+IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
+
+
+def embed_screenshots(review, out_dir):
+    """Turn ui_changes screenshots into data URIs, so report.html stays one file. -> warnings."""
+    warnings, root = [], os.path.realpath(out_dir)
+    for i, u in enumerate((review.get("summary") or {}).get("ui_changes") or []):
+        for side in ("before", "after"):
+            rel = u.get(side)
+            if not rel:
+                continue
+            path = os.path.realpath(os.path.join(root, rel))
+            mime = IMAGE_TYPES.get(os.path.splitext(path)[1].lower())
+            if not mime or not path.startswith(root + os.sep) or not os.path.isfile(path):
+                u[side] = None
+                warnings.append("summary.ui_changes[%d].%s: %s is not a png/jpg/webp inside OUT_DIR" % (i, side, rel))
+                continue
+            with open(path, "rb") as fh:
+                u[side] = "data:%s;base64,%s" % (mime, base64.b64encode(fh.read()).decode("ascii"))
+    return warnings
 
 
 def build_html(diff, review, template_path=DEFAULT_TEMPLATE):

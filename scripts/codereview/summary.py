@@ -73,6 +73,19 @@ def _checks_lines(checks, scan):
     return L
 
 
+def _ui_lines(summary):
+    views = summary.get("ui_changes") or []
+    if not views:
+        note = summary.get("ui_changes_note")
+        return ["", "**UI changes:** not compared: %s" % first_sentence(note)] if note else []
+    L = ["", "**UI changes** (before / after in the report):"]
+    for u in views:
+        L.append("- **%s** (%s)%s%s%s" % (u["title"], u["status"], ": " + first_sentence(u["note"]) if u.get("note") else "",
+                                          " **Not expected**" if u.get("expected") is False else "",
+                                          "".join(" `%s`" % c for c in u.get("comments") or [])))
+    return L
+
+
 STATUS_ICON = {"pass": "✓", "warn": "!", "fail": "✗", "info": "·", "not_applicable": "–"}
 
 
@@ -151,6 +164,7 @@ def terminal_summary(diff, review, report_path):
     L += _impact_lines(summary.get("impact") or {})
     L += _checks_lines([ch for ch in summary.get("checks") or [] if ch.get("kind") != "benchmark"]
                        if summary.get("focus_areas") else summary.get("checks") or [], meta.get("scan"))
+    L += _ui_lines(summary)
     L += _focus_lines(summary, comments, meta.get("scan"))
     findings = [c for c in comments if c["severity"] != "praise"]
     if findings:

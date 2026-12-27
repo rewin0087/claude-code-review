@@ -16,6 +16,9 @@ FOCUS_LABELS = {"n_plus_one": "N+1 queries", "sql_injection": "SQL injection",
 FOCUS_STATUSES = CHECK_STATUSES + ["not_applicable"]
 CATEGORY_AREA = {"n-plus-one": "n_plus_one", "sql-injection": "sql_injection", "performance": "performance"}
 EFFORTS = ["low", "medium", "high"]
+UI_STATUSES = ["changed", "added", "removed", "unchanged"]
+UI_FILE = re.compile(r"\.(tsx|jsx|vue|svelte|erb|haml|slim|html?|hbs|ejs|twig|blade\.php|css|s[ac]ss|less)$", re.I)
+TEST_FILE = re.compile(r"(^|/)(tests?|specs?|__tests__|e2e)/|\.(test|spec|stories)\.", re.I)
 
 
 def load_json(path, what):
@@ -81,7 +84,8 @@ def validate(diff, review):
     warnings += missing_references(review)
     e2, w2 = validate_context_sections(diff, review)
     e3, w3 = validate_fixes_and_focus(review)
-    return errors + e2 + e3, warnings + w2 + w3
+    e4, w4 = validate_ui_changes(diff, review)
+    return errors + e2 + e3 + e4, warnings + w2 + w3 + w4
 
 
 def _anchor_warning(files, path, line, where):
@@ -222,6 +226,33 @@ def validate_fixes_and_focus(review):
         if fa.get("status") in ("warn", "fail") and not fa["comments"] and not fa.get("recommendation"):
             warnings.append("summary.focus_areas '%s' is %s but has no linked comment or recommendation"
                             % (a, fa.get("status")))
+    return errors, warnings
+
+
+def validate_ui_changes(diff, review):
+    """Before / after views, and a warning when UI files changed but nothing was captured."""
+    errors, warnings = [], []
+    summary = review.get("summary") if isinstance(review.get("summary"), dict) else {}
+    views = summary.get("ui_changes") or []
+    ids = {c.get("id") for c in review.get("comments") or []}
+    for i, u in enumerate(views):
+        where = "summary.ui_changes[%d]" % i
+        if not isinstance(u, dict) or not u.get("title"):
+            errors.append("%s.title is required" % where)
+            continue
+        if u.get("status") not in UI_STATUSES:
+            errors.append("%s.status must be one of %s" % (where, UI_STATUSES))
+        for side in ("before", "after"):
+            if not u.get(side) and not u.get("note") and (side, u.get("status")) not in (("before", "added"), ("after", "removed")):
+                warnings.append("%s has no %s screenshot; capture it, or say why in note" % (where, side))
+        for cid in u.get("comments") or []:
+            if cid not in ids:
+                warnings.append("%s links comment '%s', which does not exist" % (where, cid))
+    touched = [f["path"] for f in diff["files"]
+               if f.get("status") != "snapshot" and UI_FILE.search(f["path"]) and not TEST_FILE.search(f["path"])]
+    if touched and not views and not summary.get("ui_changes_note"):
+        warnings.append("the branch changes UI files (%s) but summary.ui_changes is empty; capture before / after "
+                        "(Step 3d), or say why not in summary.ui_changes_note" % ", ".join(touched[:3]))
     return errors, warnings
 
 

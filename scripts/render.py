@@ -14,7 +14,7 @@ import subprocess
 import sys
 
 from codereview import ReviewError
-from codereview.report import build_html
+from codereview.report import build_html, embed_screenshots
 from codereview.review import load_json, resolve_history, validate
 from codereview.summary import file_url, terminal_summary
 
@@ -62,6 +62,10 @@ def main(argv=None):
         sys.exit(1)
 
     try:
+        shot_warnings = embed_screenshots(review, a.dir)
+        for w in shot_warnings:
+            print("WARNING: " + w)
+        warnings += shot_warnings
         html = build_html(diff, review)
     except ReviewError as e:
         sys.exit("render.py: " + str(e))
